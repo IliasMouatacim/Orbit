@@ -1,46 +1,29 @@
-# Chatting App (Vercel + Render Ready)
+# Orbit
 
-A simple realtime chat app:
-- Frontend: React + Vite + Socket.IO client (deploy to Vercel)
-- Backend: Express + Socket.IO (deploy to Render)
+Orbit is a realtime chat app with a React client and an Express and Socket.IO server. Join the Global Room, share private room invitations, or verify another device for direct messages and calls.
 
-## Project Structure
+## Local setup
 
-- `frontend/` - web client
-- `backend/` - API + websocket server
-
-## Local Setup
-
-1. Install dependencies (already installed once if you used this workspace directly):
+Use Node.js 24 LTS. From the repository root, install both locked dependency sets.
 
 ```bash
-cd frontend
-npm install
-cd ../backend
-npm install
+(cd backend && npm ci)
+(cd frontend && npm ci)
 ```
 
-2. Create env files:
-
-- Copy `frontend/.env.example` to `frontend/.env`
-- Copy `backend/.env.example` to `backend/.env`
-
-3. Run backend:
+Start the server and client in separate terminals from the repository root.
 
 ```bash
-cd backend
-npm start
+cd backend && PORT=4000 CLIENT_ORIGIN=http://127.0.0.1:3000 npm start
 ```
-
-4. Run frontend:
 
 ```bash
-cd frontend
-npm run dev
+cd frontend && VITE_API_URL=http://127.0.0.1:4000 npm run dev -- --host 127.0.0.1 --port 3000 --strictPort
 ```
 
-Frontend default URL: `http://localhost:5173`
-Backend default URL: `http://localhost:4000`
+Check that `http://127.0.0.1:4000/health` returns `{"status":"ok"}`. Open `http://127.0.0.1:3000` in two tabs, join with different names, and send a message between them.
+
+Local development needs no credentials. Accounts disappear when the server stops. Both packages include optional `.env.example` files. Keep the local API override scoped to development because production builds require a hosted HTTPS endpoint.
 
 ## Deploy Backend on Render
 
@@ -48,14 +31,17 @@ Backend default URL: `http://localhost:4000`
 2. In Render, create a new Web Service from the repo.
 3. Set:
    - Root Directory: `backend`
-   - Build Command: `npm install`
+   - Build Command: `npm ci`
    - Start Command: `npm start`
-4. Add env var:
+4. Configure the production environment. Store the database token and account key as secrets.
+   - `NODE_ENV=production`
+   - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for the database
+   - `ACCOUNT_KEY` with 64 random hexadecimal characters, retained across deployments
    - `CLIENT_ORIGIN=https://your-vercel-domain.vercel.app`
 5. Deploy and copy backend URL, for example:
    - `https://your-backend.onrender.com`
 
-`backend/render.yaml` is included if you prefer Blueprint deploy.
+`render.yaml` is included if you prefer Blueprint deploy.
 
 ## Deploy Frontend on Vercel
 
@@ -71,7 +57,7 @@ Backend default URL: `http://localhost:4000`
 
 ## Notes
 
-- Messages are realtime and stay in memory. Registered accounts persist in SQLite.
+- Messages are realtime and stay in memory. Production accounts persist in Turso.
 - If your backend is sleeping on free Render tier, first message may be delayed while waking up.
 - WebRTC calls need a TURN server for many mobile/corporate/NAT-restricted networks; STUN-only can fail to exchange media.
 

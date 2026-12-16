@@ -4,6 +4,13 @@ import { io } from 'socket.io-client'
 import './App.css'
 import { Brand, Icon } from './Icons'
 
+function highlight(text, pattern) {
+  if (!pattern) return text
+  return text.split(pattern).map((part, index) =>
+    index % 2 ? <mark key={index}>{part}</mark> : part
+  )
+}
+
 const defaultIceServers = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -197,6 +204,11 @@ function App() {
   const streamRef = useRef(null)
   const draftsRef = useRef({})
   const nearBottomRef = useRef(true)
+  const [showLatest, setShowLatest] = useState(false)
+  const followLatest = () => {
+    nearBottomRef.current = true
+    setShowLatest(false)
+  }
 
   useEffect(() => {
     if (!joined || isMobile) return
@@ -219,10 +231,12 @@ function App() {
       )
   }
 
+  const hasDraft = chat => chat !== activeChat && Boolean(draftsRef.current[chat]?.trim())
+
   const selectChat = (chat) => {
     draftsRef.current[activeChatRef.current] = draft
     setDraft(draftsRef.current[chat] || '')
-    nearBottomRef.current = true
+    followLatest()
     clearTimeout(typingTimeoutRef.current)
     if (isTypingRef.current) socket.emit('stop_typing')
     isTypingRef.current = false
@@ -481,7 +495,7 @@ function App() {
     if (listRef.current && nearBottomRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight
     }
-  }, [messages, typingUsers, activeChat])
+  }, [messages, typingUsers, activeChat, messageSearch])
 
   useEffect(() => {
     if (remoteVideo.current && remoteStream) {
@@ -908,8 +922,9 @@ function App() {
       isTypingRef.current = false
     }
 
-    nearBottomRef.current = true
     if (sending.current) return
+    followLatest()
+    setMessageSearch(null)
     const from = socket.id
     const kind = isRoom ? 'room' : isGlobal ? 'global' : 'direct'
     const target = isRoom ? activeChat.slice(5) : activeChat
@@ -971,8 +986,9 @@ function App() {
   const chatMessages = messages[activeChat] || []
   const query = messageSearch?.trim().toLowerCase()
   const hasConversation = chatMessages.some(message => !message.system)
+  const pattern = query ? new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'iu') : null
   const visibleMessages = query ? chatMessages.filter(message => !message.system &&
-    (message.text.toLowerCase().includes(query) || message.user.toLowerCase().includes(query))) : chatMessages
+    (pattern.test(message.text) || pattern.test(message.user))) : chatMessages
   const closeMessageSearch = () => {
     setMessageSearch(null)
     messageSearchButton.current?.focus()
@@ -1212,7 +1228,7 @@ function App() {
                 <Icon name="globe" />
               </span>
               <span className="item-label">
-                Global Room<small>Public conversation</small>
+                Global Room<small>{hasDraft('global') ? 'Unsent draft' : 'Public conversation'}</small>
               </span>
               {unread.global > 0 && (
                 <span className="unread-badge">{unread.global}</span>
@@ -1231,7 +1247,7 @@ function App() {
               </span>
               <span className="item-label">
                 {roomKeys.current.get(room)?.label}
-                <small>Room conversation</small>
+                <small>{hasDraft(`room_${room}`) ? 'Unsent draft' : 'Room conversation'}</small>
               </span>
               {unread[`room_${room}`] > 0 && (
                 <span className="unread-badge">{unread[`room_${room}`]}</span>
@@ -1285,7 +1301,7 @@ function App() {
                 {user.name.slice(0, 1).toUpperCase()}
                 <i className="status-dot" />
               </span>
-              <span className="item-label">{user.name}</span>
+              <span className="item-label">{user.name}{hasDraft(user.id) && <small>Unsent draft</small>}</span>
               {user.id === socket.id && <span className="you-tag">You</span>}
               {unread[user.id] > 0 && (
                 <span className="unread-badge">{unread[user.id]}</span>
@@ -1471,6 +1487,7 @@ function App() {
                   element.scrollTop -
                   element.clientHeight <
                 80
+              setShowLatest(!nearBottomRef.current)
             }}
             role="log"
             aria-label={`Messages in ${chatTitle}`}
@@ -1508,7 +1525,7 @@ function App() {
                   )}
                   {isSystem ? (
                     <div className="message system">
-                      <p>{msg.text}</p>
+                      <p>{highlight(msg.text, pattern)}</p>
                     </div>
                   ) : (
                     <article
@@ -1523,9 +1540,9 @@ function App() {
                       <div className="message-content">
                         <div className={continued ? 'sr-only' : 'message-meta'}>
                           <span className="msg-author">
-                            {isMine ? 'You' : msg.user}
+                            {isMine ? 'You' : highlight(msg.user, pattern)}
                           </span>
-                          <time dateTime={msg.timestamp} className="msg-time">
+                          <time dateTime={msg.timestamp} title={sentAt.toLocaleString()} className="msg-time">
                             {sentAt.toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -1533,7 +1550,7 @@ function App() {
                           </time>
                         </div>
                         <div className="msg-bubble">
-                          <p>{msg.text}</p>
+                          <p>{highlight(msg.text, pattern)}</p>
                         </div>
                       </div>
                     </article>
@@ -1552,6 +1569,15 @@ function App() {
               </div>
             )}
           </div>
+          {showLatest && !query && (
+            <button className="jump-latest" onClick={() => {
+              followLatest()
+              listRef.current.scrollTop = listRef.current.scrollHeight
+              document.getElementById('message-draft')?.focus({ preventScroll: true })
+            }}>
+              <Icon name="arrow" size={16} /> Jump to latest
+            </button>
+          )}
         </div>
         <div className="composer-area">
           {peer && !peer.verified && (

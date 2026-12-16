@@ -966,8 +966,8 @@
   font-weight: 600;
 }
 .msg-time {
-  font-size: 10px;
-  color: #687260;
+  font-size: 12px;
+  color: #485540;
   font-variant-numeric: tabular-nums;
 }
 .msg-bubble {
@@ -1623,9 +1623,7 @@
     font-size: 14px;
     padding: 10px 13px;
   }
-  .msg-time {
-    font-size: 10px;
-  }
+
   .message-avatar {
     width: 25px;
     height: 25px;
@@ -1779,3 +1777,30 @@
   .composer-hint[data-empty="true"] { display: none; }
   .header-actions .icon-button { min-width: 40px; min-height: 44px; }
 }
+
+.message mark {
+  background: #ffe193;
+  color: #302813;
+  border-radius: 3px;
+}
+.jump-latest {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: #284335;
+  color: white;
+  border: 1px solid white;
+  box-shadow: 0 3px 14px #223a302b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.jump-latest svg { transform: rotate(90deg); }
+.jump-latest:hover { background: #395c47; }
